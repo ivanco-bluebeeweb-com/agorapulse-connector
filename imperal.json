@@ -1,6 +1,6 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "5.13.1",
+  "sdk_version": "6.21.0",
   "app_id": "agorapulse-connector",
   "version": "0.1.0",
   "name": "Agorapulse",
@@ -14,7 +14,7 @@
   "tools": [
     {
       "name": "connect_agorapulse",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "Connect Agorapulse account via OAuth 2.0 Access Token.",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -22,12 +22,63 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "label": {
+            "default": "",
+            "description": "Friendly connection label, e.g. Primary Agorapulse.",
+            "title": "Label",
+            "type": "string"
+          },
+          "access_token": {
+            "description": "Agorapulse OAuth 2.0 Access Token.",
+            "title": "Access Token",
+            "type": "string"
+          },
+          "base_url": {
+            "default": "https://api.agorapulse.com/v1",
+            "description": "Agorapulse API base URL.",
+            "title": "Base Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token"
+        ],
+        "title": "ConnectParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "masked_key": {
+            "title": "Masked Key",
+            "type": "string"
+          },
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "masked_key",
+          "base_url",
+          "is_active"
+        ],
+        "title": "ConnectionRecord",
+        "type": "object"
       },
       "event": "agorapulse-connector.connect_agorapulse",
       "background": false,
@@ -37,7 +88,7 @@
     },
     {
       "name": "list_connections",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "List configured Agorapulse connections.",
       "action_type": "read",
       "chain_callable": true,
       "effects": [
@@ -45,12 +96,66 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "description": "Empty parameters model.",
+        "properties": {},
+        "title": "NoParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "$defs": {
+          "ConnectionRecord": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              },
+              "masked_key": {
+                "title": "Masked Key",
+                "type": "string"
+              },
+              "base_url": {
+                "title": "Base Url",
+                "type": "string"
+              },
+              "is_active": {
+                "title": "Is Active",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "masked_key",
+              "base_url",
+              "is_active"
+            ],
+            "title": "ConnectionRecord",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/$defs/ConnectionRecord"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connections",
+          "total"
+        ],
+        "title": "ConnectionList",
+        "type": "object"
       },
       "event": "agorapulse-connector.list_connections",
       "background": false,
@@ -60,7 +165,7 @@
     },
     {
       "name": "disconnect_agorapulse",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "Disconnect Agorapulse account and remove saved credentials.",
       "action_type": "destructive",
       "chain_callable": true,
       "effects": [
@@ -68,12 +173,34 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "connection_id": {
+            "default": "",
+            "description": "Connection identifier (empty uses active connection).",
+            "title": "Connection Id",
+            "type": "string"
+          }
+        },
+        "title": "ConnectionIdParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message"
+        ],
+        "title": "DeleteResult",
+        "type": "object"
       },
       "event": "agorapulse-connector.disconnect_agorapulse",
       "background": false,
@@ -83,7 +210,7 @@
     },
     {
       "name": "list_profiles",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "List social media profiles managed in Agorapulse.",
       "action_type": "read",
       "chain_callable": true,
       "effects": [
@@ -91,12 +218,72 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "connection_id": {
+            "default": "",
+            "description": "Optional connection ID.",
+            "title": "Connection Id",
+            "type": "string"
+          }
+        },
+        "title": "ListProfilesParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "$defs": {
+          "ProfileRecord": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "platform": {
+                "title": "Platform",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "raw": {
+                "additionalProperties": true,
+                "title": "Raw",
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "platform",
+              "status"
+            ],
+            "title": "ProfileRecord",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "profiles": {
+            "items": {
+              "$ref": "#/$defs/ProfileRecord"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profiles",
+          "total"
+        ],
+        "title": "ProfileList",
+        "type": "object"
       },
       "event": "agorapulse-connector.list_profiles",
       "background": false,
@@ -106,7 +293,7 @@
     },
     {
       "name": "list_posts",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "List scheduled or published posts in Agorapulse.",
       "action_type": "read",
       "chain_callable": true,
       "effects": [
@@ -114,12 +301,97 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "connection_id": {
+            "default": "",
+            "description": "Optional connection ID.",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filter by profile ID.",
+            "title": "Profile Id"
+          }
+        },
+        "title": "ListPostsParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "$defs": {
+          "PostRecord": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "profile_id": {
+                "title": "Profile Id",
+                "type": "string"
+              },
+              "text": {
+                "title": "Text",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "scheduled_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Scheduled At"
+              },
+              "raw": {
+                "additionalProperties": true,
+                "title": "Raw",
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "profile_id",
+              "text",
+              "status"
+            ],
+            "title": "PostRecord",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "posts": {
+            "items": {
+              "$ref": "#/$defs/PostRecord"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "posts",
+          "total"
+        ],
+        "title": "PostList",
+        "type": "object"
       },
       "event": "agorapulse-connector.list_posts",
       "background": false,
@@ -129,7 +401,7 @@
     },
     {
       "name": "create_post",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "Publish or schedule a social media post in Agorapulse.",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -137,12 +409,88 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "connection_id": {
+            "default": "",
+            "description": "Optional connection ID.",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "profile_id": {
+            "description": "Target Agorapulse social profile ID.",
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "text": {
+            "description": "Message body text.",
+            "title": "Text",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "ISO 8601 publication datetime.",
+            "title": "Scheduled At"
+          }
+        },
+        "required": [
+          "profile_id",
+          "text"
+        ],
+        "title": "PublishPostParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled At"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "profile_id",
+          "text",
+          "status"
+        ],
+        "title": "PostRecord",
+        "type": "object"
       },
       "event": "agorapulse-connector.create_post",
       "background": false,
@@ -152,7 +500,7 @@
     },
     {
       "name": "delete_post",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "Delete a post from Agorapulse calendar.",
       "action_type": "destructive",
       "chain_callable": true,
       "effects": [
@@ -160,12 +508,42 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "connection_id": {
+            "default": "",
+            "description": "Optional connection ID.",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "post_id": {
+            "description": "Post ID to delete.",
+            "title": "Post Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "post_id"
+        ],
+        "title": "DeletePostParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message"
+        ],
+        "title": "DeleteResult",
+        "type": "object"
       },
       "event": "agorapulse-connector.delete_post",
       "background": false,
@@ -175,7 +553,7 @@
     },
     {
       "name": "list_inbox",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "List social inbox conversations and comments.",
       "action_type": "read",
       "chain_callable": true,
       "effects": [
@@ -183,12 +561,97 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "connection_id": {
+            "default": "",
+            "description": "Optional connection ID.",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filter by profile ID.",
+            "title": "Profile Id"
+          }
+        },
+        "title": "ListInboxParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "$defs": {
+          "InboxItem": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "profile_id": {
+                "title": "Profile Id",
+                "type": "string"
+              },
+              "author": {
+                "title": "Author",
+                "type": "string"
+              },
+              "content": {
+                "title": "Content",
+                "type": "string"
+              },
+              "item_type": {
+                "title": "Item Type",
+                "type": "string"
+              },
+              "created_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Created At"
+              }
+            },
+            "required": [
+              "id",
+              "profile_id",
+              "author",
+              "content",
+              "item_type"
+            ],
+            "title": "InboxItem",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/InboxItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "InboxList",
+        "type": "object"
       },
       "event": "agorapulse-connector.list_inbox",
       "background": false,
@@ -198,7 +661,7 @@
     },
     {
       "name": "audit_social_health",
-      "description": "Typed function declaration.\n\nThe platform reads ``chain_callable`` from the manifest to pick typed\ndispatch (direct ``app/func(args)`` call) vs. legacy ChatExtension\nLLM-router delegation. Defaults to ``True`` for ALL ``action_type``\nvalues since v4.2.10, so the platform can deterministically execute the\ntyped tool without giving the LLM a chance to summarise instead.\n\n``effects`` declares the *intended* side-effect surface\n(``[\"create:note\"]``, ``[\"delete:folder\"]``, …). **Reserved /\nadvisory:** the kernel does not currently consume it (no narrator /\naudit-ledger read today); it is retained as declared-intent metadata\nemitted into the manifest.\n\n``id_projection`` declares the Pydantic params field that carries the\nresolved target id when this tool runs as a downstream chain step.\nDefault empty — the platform falls back to a verb-prefix heuristic\n(``delete_note`` -> ``note_id``). Required for compound names where\nthe heuristic produces a wrong field (``delete_notes_from_folder``\nwould naively yield ``notes_from_folder_id`` instead of ``folder_id``).",
+      "description": "Audit Agorapulse profiles and social inbox health.",
       "action_type": "read",
       "chain_callable": true,
       "effects": [
@@ -206,12 +669,44 @@
       ],
       "id_projection": "",
       "params_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "connection_id": {
+            "default": "",
+            "description": "Connection identifier (empty uses active connection).",
+            "title": "Connection Id",
+            "type": "string"
+          }
+        },
+        "title": "ConnectionIdParams",
+        "type": "object"
       },
       "return_schema": {
-        "type": "object",
-        "properties": {}
+        "properties": {
+          "total_profiles": {
+            "title": "Total Profiles",
+            "type": "integer"
+          },
+          "scheduled_posts": {
+            "title": "Scheduled Posts",
+            "type": "integer"
+          },
+          "unread_inbox_items": {
+            "title": "Unread Inbox Items",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total_profiles",
+          "scheduled_posts",
+          "unread_inbox_items",
+          "status"
+        ],
+        "title": "HealthAuditResult",
+        "type": "object"
       },
       "event": "agorapulse-connector.audit_social_health",
       "background": false,
@@ -223,7 +718,7 @@
   "signals": [],
   "schedules": [],
   "required_scopes": [],
-  "icon_size_bytes": 545,
+  "icon_size_bytes": 2477,
   "lifecycle": {
     "health_check": {
       "interval_sec": 60
@@ -237,7 +732,9 @@
       "tree": {},
       "icon": "",
       "refresh": "manual",
-      "center_overlay": false
+      "center_overlay": false,
+      "stale_while_revalidate": true,
+      "cache_ttl": 60
     },
     {
       "panel_id": "__agorapulse_settings",
@@ -246,7 +743,9 @@
       "tree": {},
       "icon": "",
       "refresh": "manual",
-      "center_overlay": false
+      "center_overlay": false,
+      "stale_while_revalidate": true,
+      "cache_ttl": 60
     }
   ],
   "pricing": {
